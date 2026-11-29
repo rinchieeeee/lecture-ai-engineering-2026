@@ -45,7 +45,7 @@ def write_jsonl(path: Path, records: list[dict]) -> None:
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
 
 
-def make_bundle(terms: list[dict], output_dir: Path) -> None:
+def make_bundle(terms: list[dict], output_dir: Path, glossary_path: Path = GLOSSARY) -> None:
     cases = json.loads(CASES.read_text(encoding="utf-8"))
     by_id = {t["id"]: t for t in terms}
     if len(by_id) != len(terms):
@@ -112,15 +112,15 @@ def make_bundle(terms: list[dict], output_dir: Path) -> None:
         raise ValueError("評価の質問または ID が重複しています")
 
     metadata = {
-        "glossary_version": json.loads(GLOSSARY.read_text(encoding="utf-8"))["version"],
-        "glossary_sha256": hashlib.sha256(GLOSSARY.read_bytes()).hexdigest(),
+        "glossary_version": json.loads(glossary_path.read_text(encoding="utf-8"))["version"],
+        "glossary_sha256": hashlib.sha256(glossary_path.read_bytes()).hexdigest(),
         "cases_sha256": hashlib.sha256(CASES.read_bytes()).hexdigest(),
         "term_count": len(terms),
         "counts": {"train": len(train), "valid": len(valid), "test": len(test)},
         "test_categories": dict(Counter(r["category"] for r in test)),
         "system": SYSTEM,
         "context_policy": "学習・評価の入力に用語集本文や正解を付けない。学習前後で同じ system と質問を使う。",
-        "split_policy": "全58語の定義を学習し、質問文を分離する。同じ語の未知の聞き方への対応を測る。",
+        "split_policy": f"全{len(terms)}語の定義を学習し、質問文を分離する。同じ語の未知の聞き方への対応を測る。",
         "unknown_policy": "用語集に未掲載なら一般に知られた用語でも needs_review=true。未掲載語自体も split 間で分離。",
     }
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -134,10 +134,11 @@ def make_bundle(terms: list[dict], output_dir: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, help="学習・検証・評価ファイルの保存先")
+    parser.add_argument("--glossary", type=Path, default=GLOSSARY, help="入力に使う用語集 JSON のパス")
     args = parser.parse_args()
-    terms = json.loads(GLOSSARY.read_text(encoding="utf-8"))["terms"]
+    terms = json.loads(args.glossary.read_text(encoding="utf-8"))["terms"]
     if args.output_dir is not None:
-        make_bundle(terms, args.output_dir)
+        make_bundle(terms, args.output_dir, glossary_path=args.glossary)
         return
     # オプションなしの既存コマンドは従来どおり定義文を返す。
     for t in terms:

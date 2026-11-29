@@ -10,30 +10,50 @@ import sys
 import tempfile
 import unittest
 
-from scripts.make_sft_dataset import GLOSSARY, ROOT, make_bundle
+from scripts.make_sft_dataset import CASES, GLOSSARY, ROOT, make_bundle
+
+RECORDED_DIR = ROOT / "lectures/02/reference/glossary_sft"
+RECORDED_GLOSSARY = RECORDED_DIR / "glossary.json"
 
 
 class DatasetTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.output = Path(self.tmp.name)
+        self.output = Path(self.tmp.name) / "current"
         self.terms = json.loads(GLOSSARY.read_text(encoding="utf-8"))["terms"]
         with redirect_stdout(StringIO()):
             make_bundle(self.terms, self.output)
 
-    def read_rows(self, name):
-        return [json.loads(s) for s in (self.output / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()]
+    def read_rows(self, name, directory=None):
+        base = directory or self.output
+        return [json.loads(s) for s in (base / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()]
 
     def test_regenerated_inputs_match_recorded_experiment(self):
-        record = json.loads((ROOT / "lectures/02/reference/glossary_sft/summary.json").read_text(encoding="utf-8"))
+        record = json.loads((RECORDED_DIR / "summary.json").read_text(encoding="utf-8"))
+        recorded_terms = json.loads(RECORDED_GLOSSARY.read_text(encoding="utf-8"))["terms"]
+        recorded_output = Path(self.tmp.name) / "recorded"
+        with redirect_stdout(StringIO()):
+            make_bundle(recorded_terms, recorded_output, glossary_path=RECORDED_GLOSSARY)
         for name in ["train.jsonl", "valid.jsonl", "test.jsonl", "gold.json", "metadata.json"]:
-            actual = hashlib.sha256((self.output / name).read_bytes()).hexdigest()
+            actual = hashlib.sha256((recorded_output / name).read_bytes()).hexdigest()
             self.assertEqual(actual, record["protocol"]["dataset_sha256"][name], name)
+        counts = [len(self.read_rows(s, recorded_output)) for s in ["train", "valid", "test"]]
+        self.assertEqual(counts, [182, 62, 36])
 
     def test_split_boundaries_and_answer_coverage(self):
+        cases = json.loads(CASES.read_text(encoding="utf-8"))
         train, valid, test = [self.read_rows(s) for s in ["train", "valid", "test"]]
-        self.assertEqual([len(train), len(valid), len(test)], [182, 62, 36])
+        expected_train = (
+            sum(2 + int(bool(t["aliases"]) and t["aliases"][0].casefold() != t["term"].casefold()) for t in self.terms)
+            + len(cases["unknown"]["train"])
+        )
+        expected_valid = len(self.terms) + len(cases["unknown"]["valid"])
+        expected_test = len(cases["known"]) * 2 + len(cases["unknown"]["test"])
+        self.assertEqual([len(train), len(valid), len(test)], [expected_train, expected_valid, expected_test])
+        metadata = json.loads((self.output / "metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(metadata["term_count"], len(self.terms))
+        self.assertEqual(metadata["counts"], {"train": expected_train, "valid": expected_valid, "test": expected_test})
         questions = [r["messages"][1]["content"] for r in train + valid] + [r["question"] for r in test]
         self.assertEqual(len(questions), len(set(questions)))
         answers = {json.loads(r["messages"][-1]["content"])["answer"] for r in train}
