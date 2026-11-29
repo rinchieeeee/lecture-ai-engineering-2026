@@ -39,6 +39,20 @@ def test_lecture_summary():
     assert "まだありません" in tools.get_lecture_summary(99)
 
 
+def test_make_quiz_uses_only_requested_lecture(monkeypatch):
+    monkeypatch.setattr(tools.random, "choice", lambda entries: entries[-1])
+    entry = [e for e in tools.load_glossary() if e["lecture"] == 2][-1]
+    assert tools.make_quiz(2) == (
+        f"問題: {entry['term']}とは何ですか？\n答え: {entry['definition']}"
+    )
+
+
+def test_make_quiz_reports_missing_lecture():
+    message = tools.make_quiz(99)
+    assert "第99回の用語はまだありません。" in message
+    assert "用意されている回:" in message
+
+
 def test_default_question_of_lecture1_is_answerable_from_glossary():
     """第1回の既定の質問（app.ask）は、第3回のエージェントが用語集で正しく答えられること。"""
     from app.ask import DEFAULT_QUESTION

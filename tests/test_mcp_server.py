@@ -55,6 +55,20 @@ def test_glossary_result_comes_back_through_mcp(tmp_path):
     assert result.output
 
 
+def test_glossary_server_exposes_make_quiz_and_handles_out_of_range(tmp_path):
+    model = TestModel(call_tools=["glossary_make_quiz"])
+    result = build_mcp_agent(_glossary_only_config(tmp_path)).run_sync("第0回のクイズを作って", model=model)
+
+    offered = {t.name for t in model.last_model_request_parameters.function_tools}
+    assert "glossary_make_quiz" in offered
+    assert [p.tool_name for p in _parts(result, ToolCallPart)] == ["glossary_make_quiz"]
+    returns = _parts(result, ToolReturnPart)
+    assert returns and returns[0].tool_name == "glossary_make_quiz"
+    content = str(returns[0].content)
+    assert "用語はまだありません。" in content
+    assert "用意されている回:" in content
+
+
 def test_describe_servers_tells_command_from_url(tmp_path):
     """コマンドで起動するサーバーと、URL で接続するサーバーを、表示で見分けられる。"""
     path = tmp_path / "mcp_servers.json"

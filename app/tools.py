@@ -83,13 +83,16 @@ def get_lecture_summary(lecture: int) -> str:
 
 
 def make_quiz(lecture: int) -> str:
-    """指定した回の用語から1つ選び、確認問題とその答えを返す。
-    「第2回の確認問題を出して」のように、
-    復習用の問題を求められたときに使う。
+    """指定した回（1始まりの整数）の用語から1つ選び、確認問題（クイズ）とその答えを返す。
+
+    「第2回の確認問題を出して」「第99回のクイズを作って」のように、
+    回の確認問題・クイズ・復習用の問題を求められたときに必ず使う。
+    指定された回が存在するかどうかもこのツールを呼んで確認すること。
     """
     terms = [e for e in load_glossary() if e["lecture"] == lecture]
     if not terms:
-        return f"第{lecture}回の用語はまだありません。"
+        available = [str(n) for n in sorted({e["lecture"] for e in load_glossary()})]
+        return f"第{lecture}回の用語はまだありません。用意されている回: {', '.join(available)}"
     entry = random.choice(terms)
     return f"問題: {entry['term']}とは何ですか？\n答え: {entry['definition']}"
 
