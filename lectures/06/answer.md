@@ -14,7 +14,14 @@
 
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
-- 取り組んだレベル：基礎 / 実装 / 発展
+- 取り組んだレベル：基礎
 - やったこと：
+  - `app/mcp_server.py` に `server.tool()(tools.get_lecture_summary)` を追加し、`get_lecture_summary` を MCP サーバーのツールとして公開した（`app/mcp_servers.json` と `app/mcp_agent.py` は変更していない）。
+  - `uv run python -m app.mcp_agent --list-tools` でツール一覧を確認し、`uv run python -m app.mcp_agent --trace "第2回では何を学びますか？"` でツール呼び出しを確認した。
+  - `uv run pytest -q` を実行し、全テストが通ることを確認した。
 - 結果：
+  - `--list-tools` の出力で、エージェント側を変更せずにモデルに見えているツールが 8 個になり、`[glossary_get_lecture_summary]`（引数: `{"lecture": {"title": "Lecture", "type": "integer"}}`）が追加されたことを確認した。
+  - `--trace "第2回では何を学びますか？"` の実行で `[tool call] glossary_get_lecture_summary({'lecture': 2})` が呼ばれ、第2回（ファインチューニングとLoRA）の要点を基にした回答が返った（`[usage] 入力 5,942 tokens / 出力 208 tokens / モデル応答 2 回`）。
+  - `uv run pytest -q` は 77 passed となった。
 - 気づき・疑問：
+  - MCP クライアントは起動時にサーバーへツール一覧を問い合わせる仕組みのため、サーバー側（`app/mcp_server.py`）に 1 行追加するだけで、エージェント側のコードや設定を変えずに新しいツールが利用可能になることが確認できた。
