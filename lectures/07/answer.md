@@ -80,6 +80,43 @@
 - AI ツールを使った箇所と、自分で確かめた範囲：
 - 気づき・疑問：
 
+### 基礎
+動作:
+- 時刻: 2026-12-06T15:30:08.509000+00:0
+- モデル: us.amazon.nova-lite-v1:0
+- token 数
+     - input token: 8
+     - output token: 512
+- 実行時間: 5064.78(ms)
+
+公開範囲:
+- 誰が使えるか？
+     - terafform.tfvars ファイルの `allowed_emails` でログインできるメールアドレスを制限
+     - また、`allowed_account_ids` で指定された aws アカウントID
+- ログインしないと何ができないか？
+     - chat へのリクエスト(リクエストが拒否される)
+
+構成:
+演習で作るアプリの表にある、CloudFront, S3, API Gateway , Lambda, Bedrock, Cognito は下記のリソースにあたる
+- CloudFront: aws_cloudfront_distribution.website
+- S3:
+     - aws_s3_bucket.website
+     - aws_s3_object.*
+- API Gateway: aws_api_gateway
+- Lambda: aws_lambda_function.chat
+- Cotnito: aws_cognito_user_pool.chatbot
+
+月額試算:
+約$12.34
+算出するに当たり、下記の仮定をおいた。
+- 1ヶ月の想定質問数: 100,000回
+- Amazon Nova Lite (Bedrock) の100万トークンあたりの値段
+     - input token: $0.06
+     - ouput token: $0.24
+- 1回あたりの input/output token 数の目安
+     - input: 8
+     - output: 512
+
 ### 実装 の記録
 
 <!-- 実装まで進んだら書きます。 -->
