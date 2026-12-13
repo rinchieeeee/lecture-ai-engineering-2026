@@ -31,8 +31,25 @@ def test_citation_rule():
     assert gate.check_answer("元の重みは固定します（第2回・PDF p.52）", searched, [], 2, pages)["citation"]
     assert gate.check_answer("第2回 PDF p.51, p.52 を参照", searched, [], 2, pages)["expected_lecture"]
     checks = gate.check_answer("元の重みは固定します。", searched, [], 2, pages)
-    assert not checks["citation"] and not checks["expected_lecture"]
+    assert not checks["citation"] and not checks["expected_lecture"] and not checks["cited_pages_retrieved"]
     assert not gate.check_answer("（第3回・PDF p.12）", searched, [], 2, pages)["expected_lecture"]
+
+
+def test_cited_pages_retrieved_rule():
+    searched = ["search_materials"]
+    assert gate.check_answer("固定します（第2回・PDF p.52）", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+    assert not gate.check_answer("固定します（第2回・PDF p.99）", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+    assert not gate.check_answer("固定します（第3回・PDF p.52）", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+
+    # 複数ページ・範囲指定
+    assert gate.check_answer("第2回・PDF p.51, p.52 を参照", searched, [], 2, {(2, 51), (2, 52)})["cited_pages_retrieved"]
+    assert gate.check_answer("第2回・PDF p.51, 52 を参照", searched, [], 2, {(2, 51), (2, 52)})["cited_pages_retrieved"]
+    assert not gate.check_answer("第2回・PDF p.51, p.52 を参照", searched, [], 2, {(2, 52)})["cited_pages_retrieved"]
+    assert gate.check_answer("第1回・PDF p.34, p.52-53", searched, [], 1, {(1, 34), (1, 52), (1, 53)})["cited_pages_retrieved"]
+    assert not gate.check_answer("第1回・PDF p.34, p.51-53", searched, [], 1, {(1, 34), (1, 51), (1, 53)})["cited_pages_retrieved"]
+
+    # 出典直後の助数詞付きの数字をページ番号と誤認しないこと
+    assert gate.check_answer("第1回・PDF p.34、5つの工程があります", searched, [], 1, {(1, 34)})["cited_pages_retrieved"]
 
 
 def test_case_passes_with_citation(monkeypatch):
@@ -41,6 +58,14 @@ def test_case_passes_with_citation(monkeypatch):
     assert r["passed"]
     assert r["searches"] == 1 and r["requests"] == 2
     assert r["retrieved"] == [(2, 52)]
+
+
+def test_case_fails_with_unretrieved_page(monkeypatch):
+    monkeypatch.setattr("app.retrieval.search", lambda *args, **kwargs: [HIT])
+    r = gate.run_case(agent_module.agent, CASE, fake_model("元の重みは固定します（第2回・PDF p.99）"))
+    assert not r["passed"]
+    assert r["checks"]["citation"] and r["checks"]["expected_lecture"]
+    assert not r["checks"]["cited_pages_retrieved"]
 
 
 def test_case_result_can_be_saved_as_json(monkeypatch):
